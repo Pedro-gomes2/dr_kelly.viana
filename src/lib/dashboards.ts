@@ -20,6 +20,22 @@ export function fmtMonth(d: Date) {
   return d.toLocaleDateString("pt-BR", { month: "short", year: "2-digit" });
 }
 
+export function formatDate(dateString: string | Date) {
+  const date = typeof dateString === 'string' ? new Date(dateString) : dateString;
+  return date.toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric"
+  });
+}
+
+export function formatCurrency(value: number) {
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  }).format(value);
+}
+
 export const CHART_COLORS = [
   "#a855f7", // violet
   "#22d3ee", // cyan

@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { PROCESS_STATUS_META, type ProcessStatus } from "@/lib/operational";
+import { EditDialogButton, type EditFieldConfig } from "@/components/EditDialog";
 
 export const Route = createFileRoute("/_authenticated/processos")({
   head: () => ({ meta: [{ title: "Processos — Escritório Dra. Kelly Viana" }] }),
@@ -79,7 +80,7 @@ function ProcessesPage() {
               <th className="px-4 py-3 font-medium">Área / Vara</th>
               <th className="px-4 py-3 font-medium">Status</th>
               <th className="px-4 py-3 font-medium text-right">Valor</th>
-              <th className="px-4 py-3" />
+              <th className="px-4 py-3 text-right">Ações</th>
             </tr>
           </thead>
           <tbody>
@@ -111,7 +112,8 @@ function ProcessesPage() {
                   <td className="px-4 py-3 text-right tabular-nums text-emerald-300/80">
                     {p.case_value != null ? `R$ ${Number(p.case_value).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` : "—"}
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3 text-right flex items-center justify-end gap-2">
+                    <ProcessEditButton process={p} />
                     {p.client_id && (
                       <Link to="/clients/$id" params={{ id: p.client_id }} className="inline-flex items-center gap-1 text-xs text-muted-foreground group-hover:text-fuchsia-300">
                         Cliente 360° <ArrowUpRight className="h-3 w-3" />
@@ -220,6 +222,58 @@ function NewProcessDialog({ clients }: { clients: ClientLite[] }) {
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ProcessEditButton({ process }: { process: Proc }) {
+  const { data: clients = [] } = useQuery<ClientLite[]>({
+    queryKey: ["clients-lite"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("clients").select("id,full_name").eq("is_deleted", false).order("full_name");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  const editFields: EditFieldConfig[] = [
+    { name: "cnj_number", label: "Nº CNJ", type: "text" },
+    { name: "internal_number", label: "Nº Interno", type: "text" },
+    {
+      name: "client_id",
+      label: "Cliente",
+      type: "select",
+      options: clients.map((c) => ({ value: c.id, label: c.full_name })),
+    },
+    { name: "area", label: "Área", type: "text", placeholder: "Ex: Previdenciário" },
+    { name: "court", label: "Tribunal / Vara", type: "text" },
+    { name: "jurisdiction", label: "Comarca", type: "text" },
+    { name: "adverse_party", label: "Parte Adversa", type: "text" },
+    { name: "case_value", label: "Valor da Causa", type: "number" },
+    {
+      name: "status",
+      label: "Status",
+      type: "select",
+      options: (Object.keys(PROCESS_STATUS_META) as ProcessStatus[]).map((k) => ({
+        value: k,
+        label: PROCESS_STATUS_META[k].label,
+      })),
+    },
+    { name: "distribution_date", label: "Distribuição", type: "date" },
+    { name: "next_deadline", label: "Próximo Prazo", type: "date" },
+    { name: "notes", label: "Observações", type: "textarea", rows: 4 },
+  ];
+
+  return (
+    <EditDialogButton
+      title="Editar Processo"
+      description="Atualize os dados do processo jurídico"
+      tableName="processes"
+      record={process}
+      fields={editFields}
+      label="Editar"
+      size="sm"
+      variant="ghost"
+    />
   );
 }
 

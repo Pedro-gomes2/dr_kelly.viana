@@ -23,6 +23,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   PRIORITY_META, TASK_STATUS_META, slaState, type TaskPriority, type TaskStatus,
 } from "@/lib/operational";
+import { EditDialogButton, type EditFieldConfig } from "@/components/EditDialog";
 
 export const Route = createFileRoute("/_authenticated/tasks")({
   head: () => ({ meta: [{ title: "Tarefas & SLA — Escritório Dra. Kelly Viana" }] }),
@@ -171,8 +172,11 @@ function TaskCard({ task, dragging }: { task: Task; dragging?: boolean }) {
       className={`glass-strong rounded-xl border border-white/5 p-3 ${dragging ? "shadow-2xl ring-1 ring-fuchsia-400/40" : ""} ${sla?.breached ? "border-red-400/40" : ""}`}
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="text-sm font-medium leading-snug">{task.title}</p>
-        <span className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] uppercase ${p.tone}`}>{p.label}</span>
+        <p className="text-sm font-medium leading-snug flex-1">{task.title}</p>
+        <div className="shrink-0 flex items-center gap-1">
+          <span className={`rounded px-1.5 py-0.5 text-[9px] uppercase ${p.tone}`}>{p.label}</span>
+          {!dragging && <TaskEditButton task={task} />}
+        </div>
       </div>
       {task.description && <p className="mt-1 line-clamp-2 text-[11px] text-muted-foreground">{task.description}</p>}
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-muted-foreground">
@@ -186,6 +190,46 @@ function TaskCard({ task, dragging }: { task: Task; dragging?: boolean }) {
         )}
       </div>
     </motion.div>
+  );
+}
+
+function TaskEditButton({ task }: { task: Task }) {
+  const editFields: EditFieldConfig[] = [
+    { name: "title", label: "Título", type: "text", required: true },
+    { name: "description", label: "Descrição", type: "textarea", rows: 3 },
+    {
+      name: "priority",
+      label: "Prioridade",
+      type: "select",
+      options: (Object.keys(PRIORITY_META) as TaskPriority[]).map((k) => ({
+        value: k,
+        label: PRIORITY_META[k].label,
+      })),
+    },
+    {
+      name: "status",
+      label: "Status",
+      type: "select",
+      options: (Object.keys(TASK_STATUS_META) as TaskStatus[]).map((k) => ({
+        value: k,
+        label: TASK_STATUS_META[k].label,
+      })),
+    },
+    { name: "due_at", label: "Prazo", type: "date" },
+    { name: "sla_hours", label: "SLA (horas)", type: "number" },
+  ];
+
+  return (
+    <EditDialogButton
+      title="Editar Tarefa"
+      description="Atualize o título, prioridade, prazo e status"
+      tableName="tasks"
+      record={task}
+      fields={editFields}
+      label="Editar"
+      size="sm"
+      variant="ghost"
+    />
   );
 }
 

@@ -16,6 +16,7 @@ import { Route as AuthenticatedWhatsappRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedTasksRouteImport } from './routes/_authenticated/tasks'
 import { Route as AuthenticatedProcessosRouteImport } from './routes/_authenticated/processos'
 import { Route as AuthenticatedIaRouteImport } from './routes/_authenticated/ia'
+import { Route as AuthenticatedGovernancaRouteImport } from './routes/_authenticated/governanca'
 import { Route as AuthenticatedFinanceiroRouteImport } from './routes/_authenticated/financeiro'
 import { Route as AuthenticatedEquipeRouteImport } from './routes/_authenticated/equipe'
 import { Route as AuthenticatedDocumentosRouteImport } from './routes/_authenticated/documentos'
@@ -63,6 +64,11 @@ const AuthenticatedProcessosRoute = AuthenticatedProcessosRouteImport.update({
 const AuthenticatedIaRoute = AuthenticatedIaRouteImport.update({
   id: '/ia',
   path: '/ia',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedGovernancaRoute = AuthenticatedGovernancaRouteImport.update({
+  id: '/governanca',
+  path: '/governanca',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedFinanceiroRoute = AuthenticatedFinanceiroRouteImport.update({
@@ -151,6 +157,7 @@ export interface FileRoutesByFullPath {
   '/documentos': typeof AuthenticatedDocumentosRoute
   '/equipe': typeof AuthenticatedEquipeRoute
   '/financeiro': typeof AuthenticatedFinanceiroRoute
+  '/governanca': typeof AuthenticatedGovernancaRoute
   '/ia': typeof AuthenticatedIaRoute
   '/processos': typeof AuthenticatedProcessosRoute
   '/tasks': typeof AuthenticatedTasksRoute
@@ -172,6 +179,7 @@ export interface FileRoutesByTo {
   '/documentos': typeof AuthenticatedDocumentosRoute
   '/equipe': typeof AuthenticatedEquipeRoute
   '/financeiro': typeof AuthenticatedFinanceiroRoute
+  '/governanca': typeof AuthenticatedGovernancaRoute
   '/ia': typeof AuthenticatedIaRoute
   '/processos': typeof AuthenticatedProcessosRoute
   '/tasks': typeof AuthenticatedTasksRoute
@@ -196,6 +204,7 @@ export interface FileRoutesById {
   '/_authenticated/documentos': typeof AuthenticatedDocumentosRoute
   '/_authenticated/equipe': typeof AuthenticatedEquipeRoute
   '/_authenticated/financeiro': typeof AuthenticatedFinanceiroRoute
+  '/_authenticated/governanca': typeof AuthenticatedGovernancaRoute
   '/_authenticated/ia': typeof AuthenticatedIaRoute
   '/_authenticated/processos': typeof AuthenticatedProcessosRoute
   '/_authenticated/tasks': typeof AuthenticatedTasksRoute
@@ -220,6 +229,7 @@ export interface FileRouteTypes {
     | '/documentos'
     | '/equipe'
     | '/financeiro'
+    | '/governanca'
     | '/ia'
     | '/processos'
     | '/tasks'
@@ -241,6 +251,7 @@ export interface FileRouteTypes {
     | '/documentos'
     | '/equipe'
     | '/financeiro'
+    | '/governanca'
     | '/ia'
     | '/processos'
     | '/tasks'
@@ -264,6 +275,7 @@ export interface FileRouteTypes {
     | '/_authenticated/documentos'
     | '/_authenticated/equipe'
     | '/_authenticated/financeiro'
+    | '/_authenticated/governanca'
     | '/_authenticated/ia'
     | '/_authenticated/processos'
     | '/_authenticated/tasks'
@@ -333,6 +345,13 @@ declare module '@tanstack/react-router' {
       path: '/ia'
       fullPath: '/ia'
       preLoaderRoute: typeof AuthenticatedIaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/governanca': {
+      id: '/_authenticated/governanca'
+      path: '/governanca'
+      fullPath: '/governanca'
+      preLoaderRoute: typeof AuthenticatedGovernancaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/financeiro': {
@@ -469,6 +488,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDocumentosRoute: typeof AuthenticatedDocumentosRoute
   AuthenticatedEquipeRoute: typeof AuthenticatedEquipeRoute
   AuthenticatedFinanceiroRoute: typeof AuthenticatedFinanceiroRoute
+  AuthenticatedGovernancaRoute: typeof AuthenticatedGovernancaRoute
   AuthenticatedIaRoute: typeof AuthenticatedIaRoute
   AuthenticatedProcessosRoute: typeof AuthenticatedProcessosRoute
   AuthenticatedTasksRoute: typeof AuthenticatedTasksRoute
@@ -484,6 +504,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDocumentosRoute: AuthenticatedDocumentosRoute,
   AuthenticatedEquipeRoute: AuthenticatedEquipeRoute,
   AuthenticatedFinanceiroRoute: AuthenticatedFinanceiroRoute,
+  AuthenticatedGovernancaRoute: AuthenticatedGovernancaRoute,
   AuthenticatedIaRoute: AuthenticatedIaRoute,
   AuthenticatedProcessosRoute: AuthenticatedProcessosRoute,
   AuthenticatedTasksRoute: AuthenticatedTasksRoute,
