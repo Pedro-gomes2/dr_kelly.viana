@@ -13,6 +13,7 @@ import {
   ListTodo,
   MessageCircle,
   ShieldCheck,
+  Building2,
 } from "lucide-react";
 import {
   Sidebar,
@@ -37,10 +38,12 @@ const items: { title: string; url: string; icon: typeof LayoutDashboard; group: 
   { title: "Agenda", url: "/agenda", icon: Calendar, group: "Operacional" },
   { title: "Tarefas & SLA", url: "/tasks", icon: ListTodo, group: "Operacional" },
   { title: "Processos", url: "/processos", icon: Gavel, group: "Operacional" },
+  { title: "Tribunais", url: "/court-integration", icon: Building2, group: "Operacional" },
   { title: "WhatsApp", url: "/whatsapp", icon: MessageCircle, group: "Atendimento" },
   { title: "Financeiro", url: "/financeiro", icon: Wallet, group: "Gestão" },
   { title: "Documentos", url: "/documentos", icon: FileText, group: "Gestão" },
   { title: "IA Gerencial", url: "/ia", icon: Sparkles, group: "Gestão" },
+  { title: "IA Gerencial (3-Pilares)", url: "/ia-gerencial", icon: Sparkles, group: "Gestão" },
   { title: "Equipe", url: "/equipe", icon: ShieldCheck, group: "Governança", adminOnly: true },
 ];
 
