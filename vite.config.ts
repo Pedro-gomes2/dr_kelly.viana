@@ -12,4 +12,27 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  vite: {
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            'vendor-query': ['@tanstack/react-query'],
+            'vendor-charts': ['recharts'],
+            'vendor-dnd': ['@dnd-kit/core', '@dnd-kit/sortable'],
+            'ia-gerencial': [
+              'src/components/IA/ProductivityPillar',
+              'src/components/IA/FinancialPillar',
+            ],
+            'court-integration': [
+              'src/components/Court/CourtDashboard',
+              'src/components/Court/CourtDocumentViewer',
+            ],
+          },
+        },
+      },
+      chunkSizeWarningLimit: 500,
+      reportCompressedSize: true,
+    },
+  },
 });
