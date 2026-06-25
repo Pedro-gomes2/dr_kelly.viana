@@ -79,8 +79,67 @@ async function calculateProductivityInsights(teamMemberId?: string, days: number
 
   if (error) throw error;
 
-  // TODO: Aggregate task data and calculate metrics
-  // For now, return calculation stub
+  // Aggregate by team member
+  const tasksByUser = new Map<string, any>();
+
+  (tasks || []).forEach((task: any) => {
+    const userId = task.assigned_to || "unassigned";
+    const userName = task.assigned_profile?.name || "Sem responsável";
+
+    if (!tasksByUser.has(userId)) {
+      tasksByUser.set(userId, {
+        userId,
+        userName,
+        completed: 0,
+        overdue: 0,
+        open: 0,
+        abandoned: 0,
+        totalTasks: 0
+      });
+    }
+
+    const user = tasksByUser.get(userId)!;
+    user.totalTasks++;
+
+    const now = new Date();
+
+    if (task.status === "completed") {
+      user.completed++;
+    } else if (task.status === "open" && task.due_at && new Date(task.due_at) < now) {
+      user.overdue++;
+    } else if (task.status === "open") {
+      user.open++;
+    } else if (task.status === "abandoned") {
+      user.abandoned++;
+    }
+  });
+
+  // Calculate efficiency scores
+  const members = Array.from(tasksByUser.values()).map((user: any) => {
+    const efficiency = user.totalTasks > 0
+      ? Math.round((user.completed / user.totalTasks) * 100)
+      : 0;
+
+    return {
+      ...user,
+      efficiency_score: efficiency,
+      completion_rate: efficiency,
+      overdue_rate: user.totalTasks > 0 ? Math.round((user.overdue / user.totalTasks) * 100) : 0
+    };
+  });
+
+  // Find bottleneck
+  const bottleneck = members.reduce((prev: any, current: any) => {
+    const prevBottleneck = prev.overdue_rate || 0;
+    const currentBottleneck = current.overdue_rate || 0;
+    return currentBottleneck > prevBottleneck ? current : prev;
+  });
+
+  // Find top performer
+  const topPerformer = members.reduce((prev: any, current: any) => {
+    return current.efficiency_score > prev.efficiency_score ? current : prev;
+  });
+
   return {
     type: "productivity",
     period_days: days,
@@ -89,7 +148,13 @@ async function calculateProductivityInsights(teamMemberId?: string, days: number
       total_tasks: tasks?.length || 0,
       completed: tasks?.filter((t: any) => t.status === "completed").length || 0,
       overdue: tasks?.filter((t: any) => t.status === "open" && t.due_at && new Date(t.due_at) < new Date()).length || 0,
-    },
+      team_efficiency: members.length > 0
+        ? Math.round(members.reduce((sum: number, m: any) => sum + m.efficiency_score, 0) / members.length)
+        : 0,
+      top_performer: topPerformer?.userName || "N/A",
+      bottleneck_area: bottleneck?.userName || "Nenhum",
+      members: members
+    }
   };
 }
 
@@ -111,27 +176,66 @@ async function calculateFinancialInsights(days: number = 30) {
   if (error) throw error;
 
   let revenuePredicted = 0;
+  let revenuePaid = 0;
   let atRiskCount = 0;
+  let atRiskValue = 0;
+  let totalOverdueDays = 0;
 
   (parcelas || []).forEach((p: any) => {
     const dueDate = new Date(p.due_date);
+    const amount = p.amount || 0;
+
+    // Revenue prediction
     if (dueDate <= forecastDate && dueDate > now) {
-      revenuePredicted += p.amount || 0;
+      revenuePredicted += amount;
     }
+
+    // Already paid
+    if (p.status === "paid") {
+      revenuePaid += amount;
+    }
+
+    // At risk (overdue and not paid)
     if (dueDate < now && p.status !== "paid") {
       atRiskCount++;
+      atRiskValue += amount;
+      totalOverdueDays += Math.floor(
+        (now.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24)
+      );
     }
   });
 
-  // TODO: More sophisticated risk calculation
+  // Calculate risk percentage
+  const totalParcelas = parcelas?.length || 1;
+  const defaultRisk = Math.min(100, (atRiskCount / totalParcelas) * 100);
+
+  // Calculate growth
+  const monthlyAverage = revenuePaid / (days / 30);
+  const growth = monthlyAverage > 0
+    ? ((revenuePredicted - monthlyAverage) / monthlyAverage) * 100
+    : 0;
+
   return {
     type: "financial",
     period_days: days,
     calculated_at: new Date().toISOString(),
     metrics: {
-      revenue_predicted: revenuePredicted,
+      revenue_predicted: Math.round(revenuePredicted),
+      revenue_paid: Math.round(revenuePaid),
+      revenue_monthly_average: Math.round(monthlyAverage),
+      growth_percentage: Math.round(growth),
       at_risk_contracts: atRiskCount,
-    },
+      at_risk_value: Math.round(atRiskValue),
+      default_risk_percentage: Math.round(defaultRisk),
+      days_overdue_avg: atRiskCount > 0
+        ? Math.round(totalOverdueDays / atRiskCount)
+        : 0,
+      health_status: defaultRisk > 30
+        ? "critical"
+        : defaultRisk > 15
+          ? "warning"
+          : "healthy"
+    }
   };
 }
 
@@ -148,23 +252,89 @@ async function calculateLeadIntelligence() {
   if (error) throw error;
 
   const stages = ["prospect", "qualified", "proposal", "negotiation", "closed_won", "closed_lost"];
-  const stageCounts = stages.reduce((acc, stage) => {
-    acc[stage] = (leads || []).filter((l: any) => l.stage === stage).length;
-    return acc;
-  }, {} as Record<string, number>);
+  const stageMetrics: Record<string, any> = {};
+  const lossReasons: Record<string, number> = {};
+
+  stages.forEach((stage) => {
+    stageMetrics[stage] = {
+      count: 0,
+      totalValue: 0,
+      avgDays: 0,
+      daysArr: [] as number[]
+    };
+  });
+
+  // Analyze leads
+  (leads || []).forEach((lead: any) => {
+    const stage = lead.stage || "prospect";
+    if (stageMetrics[stage]) {
+      stageMetrics[stage].count++;
+      stageMetrics[stage].totalValue += lead.estimated_value || 0;
+
+      if (lead.created_at && lead.updated_at) {
+        const days = Math.floor(
+          (new Date(lead.updated_at).getTime() - new Date(lead.created_at).getTime()) /
+          (1000 * 60 * 60 * 24)
+        );
+        stageMetrics[stage].daysArr.push(Math.max(1, days));
+      }
+
+      if (stage === "closed_lost" && lead.loss_reason) {
+        lossReasons[lead.loss_reason] = (lossReasons[lead.loss_reason] || 0) + 1;
+      }
+    }
+  });
+
+  // Calculate averages
+  Object.values(stageMetrics).forEach((metric: any) => {
+    if (metric.daysArr.length > 0) {
+      metric.avgDays = Math.round(
+        metric.daysArr.reduce((a: number, b: number) => a + b, 0) / metric.daysArr.length
+      );
+    }
+    delete metric.daysArr;
+  });
 
   const totalLeads = leads?.length || 1;
-  const wonLeads = stageCounts["closed_won"] || 0;
+  const wonLeads = stageMetrics["closed_won"].count || 0;
+  const lostLeads = stageMetrics["closed_lost"].count || 0;
 
-  // TODO: More sophisticated funnel analysis
+  // Calculate conversion quality
+  const conversionRate = wonLeads / totalLeads;
+  const quality = conversionRate > 0.3 ? "high" : conversionRate > 0.1 ? "medium" : "low";
+
+  // Find top loss reason
+  const topLossReason = Object.entries(lossReasons).sort(([, a], [, b]) => b - a)[0]?.[0] || null;
+
+  // Find biggest opportunity (highest count with low conversion)
+  const opportunityEntries = Object.entries(stageMetrics)
+    .filter(([stage]) => !["closed_won", "closed_lost"].includes(stage));
+
+  let opportunity: any = { stage: "prospect", count: 0, avgDays: 0 };
+
+  opportunityEntries.forEach(([stage, metrics]: any) => {
+    if (metrics.count > opportunity.count) {
+      opportunity = { stage, count: metrics.count, avgDays: metrics.avgDays || 0 };
+    }
+  });
+
   return {
     type: "lead_intelligence",
     calculated_at: new Date().toISOString(),
     metrics: {
       total_leads: totalLeads,
-      conversion_rate: wonLeads / totalLeads,
-      by_stage: stageCounts,
-    },
+      won_leads: wonLeads,
+      lost_leads: lostLeads,
+      conversion_rate: Math.round(conversionRate * 100),
+      conversion_quality: quality,
+      by_stage: stageMetrics,
+      top_loss_reason: topLossReason,
+      biggest_opportunity: {
+        stage: opportunity.stage,
+        count: opportunity.count,
+        avgDaysInStage: opportunity.avgDays
+      }
+    }
   };
 }
 
