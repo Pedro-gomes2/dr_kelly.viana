@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EditDialogButton, type EditFieldConfig } from "@/components/EditDialog";
+import { DeleteButton } from "@/components/delete-button";
 import { formatCurrency, formatDate } from "@/lib/dashboards";
 
 interface ContractDetailPanelProps {
@@ -89,9 +90,18 @@ export function ContractDetailPanel({ contractId, onClose }: ContractDetailPanel
               {formatCurrency(contract.total_value || 0)}
             </p>
           </div>
-          <Button variant="ghost" size="sm" onClick={onClose} className="shrink-0">
-            <X className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            <DeleteButton
+              table="contracts"
+              id={contractId}
+              name={contract.title}
+              onSuccess={onClose}
+              size="sm"
+            />
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </div>
 

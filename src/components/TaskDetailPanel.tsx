@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { EditDialogButton, type EditFieldConfig } from "@/components/EditDialog";
+import { DeleteButton } from "@/components/delete-button";
 import { PRIORITY_META, TASK_STATUS_META, type TaskPriority, type TaskStatus } from "@/lib/operational";
 import { formatDate } from "@/lib/dashboards";
 import { toast } from "sonner";
@@ -151,9 +152,18 @@ export function TaskDetailPanel({ taskId, onClose }: TaskDetailPanelProps) {
                 : "Sem processo vinculado"}
             </p>
           </div>
-          <Button variant="ghost" size="sm" onClick={onClose} className="shrink-0">
-            <X className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            <DeleteButton
+              table="tasks"
+              id={taskId}
+              name={task.title}
+              onSuccess={onClose}
+              size="sm"
+            />
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </div>
 
