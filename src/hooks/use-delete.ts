@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 interface DeleteOptions {
-  table: "processes" | "tasks" | "clients" | "contracts" | "documents";
+  table: "processes" | "tasks" | "clients" | "contracts" | "documents" | "events";
   id: string;
   name?: string;
   onSuccess?: () => void;
@@ -16,7 +16,7 @@ export function useDelete() {
     mutationFn: async ({ table, id }: DeleteOptions) => {
       const { error } = await supabase
         .from(table)
-        .update({ is_deleted: true, deleted_at: new Date().toISOString() })
+        .update({ is_deleted: true })
         .eq("id", id);
 
       if (error) throw error;
@@ -28,6 +28,7 @@ export function useDelete() {
         clients: "Cliente",
         contracts: "Contrato",
         documents: "Documento",
+        events: "Evento",
       };
 
       toast.success(

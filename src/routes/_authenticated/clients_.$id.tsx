@@ -18,6 +18,7 @@ import { WhatsAppPanel } from "@/components/whatsapp-panel";
 import { ClientFinancialTab } from "@/components/ClientFinancialTab";
 import { ClientDocumentsTab } from "@/components/ClientDocumentsTab";
 import { EditDialogButton, type EditFieldConfig } from "@/components/EditDialog";
+import { DeleteButton } from "@/components/delete-button";
 import { ClientContextProvider, useClientContext } from "@/hooks/use-client-context";
 import { ProcessDetailPanel } from "@/components/ProcessDetailPanel";
 import { TaskDetailPanel } from "@/components/TaskDetailPanel";
@@ -219,7 +220,14 @@ function OverviewTab({ client }: { client: any }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        <DeleteButton
+          table="clients"
+          id={client.id}
+          name={client.full_name}
+          onSuccess={() => window.location.href = '/clients'}
+          size="sm"
+        />
         <EditDialogButton
           title="Editar Dados do Cliente"
           description="Atualize os dados pessoais, contato e observações"

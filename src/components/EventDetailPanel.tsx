@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { EditDialogButton, type EditFieldConfig } from "@/components/EditDialog";
+import { DeleteButton } from "@/components/delete-button";
 import { formatDate } from "@/lib/dashboards";
 import { EVENT_TYPE_META } from "@/lib/operational";
 
@@ -85,9 +86,18 @@ export function EventDetailPanel({ eventId, onClose }: EventDetailPanelProps) {
               {formatDate(event.starts_at)} {!event.all_day && `às ${startTime.getHours()}:${String(startTime.getMinutes()).padStart(2, '0')}`}
             </p>
           </div>
-          <Button variant="ghost" size="sm" onClick={onClose} className="shrink-0">
-            <X className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center gap-2 shrink-0">
+            <DeleteButton
+              table="events"
+              id={eventId}
+              name={event.title}
+              onSuccess={onClose}
+              size="sm"
+            />
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </div>
 
