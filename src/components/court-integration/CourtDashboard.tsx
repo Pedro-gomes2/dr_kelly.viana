@@ -3,49 +3,62 @@ import { AlertTriangle, Calendar, FileText, Scale, TrendingUp } from "lucide-rea
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
-import type { CourtIntegration, CourtHearing, CourtCaseStatus } from "@/lib/court-integration-types";
 
 export function CourtDashboard() {
-  const { data: integrations, isLoading: integLoading } = useQuery({
-    queryKey: ["court-integrations"],
+  // Fetch processes (substitui court_integrations)
+  const { data: processes, isLoading: procLoading } = useQuery({
+    queryKey: ["court-processes"],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("court_integrations")
+        .from("processes")
         .select("*")
         .eq("is_deleted", false)
         .order("created_at", { ascending: false });
 
-      if (error) throw error;
-      return data as CourtIntegration[];
+      if (error) {
+        console.warn("Erro ao buscar processos:", error);
+        return [];
+      }
+      return data || [];
     },
   });
 
-  const { data: hearings } = useQuery({
-    queryKey: ["court-hearings"],
+  // Fetch events (substitui court_hearings)
+  const { data: events } = useQuery({
+    queryKey: ["court-events"],
     queryFn: async () => {
+      const now = new Date().toISOString();
       const { data, error } = await supabase
-        .from("court_hearings")
+        .from("events")
         .select("*")
         .eq("is_deleted", false)
-        .order("scheduled_date", { ascending: true });
+        .gte("event_date", now)
+        .order("event_date", { ascending: true });
 
-      if (error) throw error;
-      return data as CourtHearing[];
+      if (error) {
+        console.warn("Erro ao buscar eventos:", error);
+        return [];
+      }
+      return data || [];
     },
   });
 
-  const { data: caseStatuses } = useQuery({
-    queryKey: ["court-case-statuses"],
+  // Fetch documents para status
+  const { data: documents } = useQuery({
+    queryKey: ["court-documents"],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from("court_case_status")
+        .from("documents")
         .select("*")
         .eq("is_deleted", false)
-        .order("changed_at", { ascending: false })
+        .order("created_at", { ascending: false })
         .limit(20);
 
-      if (error) throw error;
-      return data as CourtCaseStatus[];
+      if (error) {
+        console.warn("Erro ao buscar documentos:", error);
+        return [];
+      }
+      return data || [];
     },
   });
 
@@ -56,10 +69,10 @@ export function CourtDashboard() {
     trt: "⚖️ TRT",
   };
 
-  const systemStatus = (integrations || []).reduce(
-    (acc, i) => {
+  const processStatus = (processes || []).reduce(
+    (acc, p: any) => {
       acc.total++;
-      if (i.last_sync_status === "success") {
+      if (p.status === "active" || p.status === "synced") {
         acc.synced++;
       } else {
         acc.failed++;
@@ -69,13 +82,13 @@ export function CourtDashboard() {
     { total: 0, synced: 0, failed: 0 }
   );
 
-  const upcomingHearings = (hearings || []).filter(
-    (h) =>
-      new Date(h.scheduled_date) > new Date() &&
-      new Date(h.scheduled_date) < new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+  const upcomingEvents = (events || []).filter(
+    (e: any) =>
+      new Date(e.event_date) > new Date() &&
+      new Date(e.event_date) < new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
   );
 
-  if (integLoading) {
+  if (procLoading) {
     return (
       <div className="flex items-center justify-center h-96">
         <div className="text-center">
@@ -88,7 +101,7 @@ export function CourtDashboard() {
 
   return (
     <div className="space-y-6">
-      {/* Header com status */}
+      {/* Header */}
       <div>
         <h2 className="text-3xl font-bold">Integração com Tribunais</h2>
         <p className="text-sm text-muted-foreground mt-1">
@@ -103,44 +116,44 @@ export function CourtDashboard() {
             <CardTitle className="text-sm text-muted-foreground">Processos Monitorados</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-blue-400">{systemStatus.total}</div>
+            <div className="text-3xl font-bold text-blue-400">{processStatus.total}</div>
             <p className="text-xs text-muted-foreground mt-2">Casos integrados</p>
           </CardContent>
         </Card>
 
         <Card className="glass border-white/10">
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm text-muted-foreground">Sincronizados</CardTitle>
+            <CardTitle className="text-sm text-muted-foreground">Ativos</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-green-400">{systemStatus.synced}</div>
-            <p className="text-xs text-muted-foreground mt-2">Última sync sucesso</p>
+            <div className="text-3xl font-bold text-green-400">{processStatus.synced}</div>
+            <p className="text-xs text-muted-foreground mt-2">Processos ativos</p>
           </CardContent>
         </Card>
 
         <Card className="glass border-white/10">
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm text-muted-foreground">Erros de Sincronização</CardTitle>
+            <CardTitle className="text-sm text-muted-foreground">Inativos</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-red-400">{systemStatus.failed}</div>
+            <div className="text-3xl font-bold text-red-400">{processStatus.failed}</div>
             <p className="text-xs text-muted-foreground mt-2">Requerem atenção</p>
           </CardContent>
         </Card>
 
         <Card className="glass border-white/10">
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm text-muted-foreground">Audiências (7 dias)</CardTitle>
+            <CardTitle className="text-sm text-muted-foreground">Eventos (7 dias)</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-orange-400">{upcomingHearings.length}</div>
-            <p className="text-xs text-muted-foreground mt-2">Próximas semana</p>
+            <div className="text-3xl font-bold text-orange-400">{upcomingEvents.length}</div>
+            <p className="text-xs text-muted-foreground mt-2">Próxima semana</p>
           </CardContent>
         </Card>
       </div>
 
       {/* Processos Monitorados */}
-      {integrations && integrations.length > 0 && (
+      {processes && processes.length > 0 && (
         <Card className="glass border-white/10">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -151,36 +164,36 @@ export function CourtDashboard() {
           </CardHeader>
           <CardContent>
             <div className="space-y-3 max-h-96 overflow-y-auto">
-              {integrations.map((integration) => (
+              {(processes as any[]).map((process) => (
                 <div
-                  key={integration.id}
+                  key={process.id}
                   className="flex items-start justify-between p-3 rounded-lg border border-white/10 bg-white/5"
                 >
                   <div className="flex-1">
-                    <p className="font-semibold text-sm">{integration.process_number}</p>
+                    <p className="font-semibold text-sm">{process.process_number}</p>
                     <div className="flex items-center gap-2 mt-1">
                       <Badge variant="outline" className="text-xs">
-                        {systemLabels[integration.court_system as keyof typeof systemLabels] ||
-                          integration.court_system}
+                        {systemLabels[process.tribunal_type as keyof typeof systemLabels] ||
+                          process.tribunal_type}
                       </Badge>
                       <p className="text-xs text-muted-foreground">
-                        Status: <span className="font-medium capitalize">{integration.sync_status}</span>
+                        Status: <span className="font-medium capitalize">{process.status}</span>
                       </p>
                     </div>
                   </div>
                   <div className="text-right">
-                    {integration.last_sync_status === "success" ? (
+                    {process.status === "active" ? (
                       <Badge className="bg-green-500/20 text-green-400 border-green-500/30">
-                        ✓ Sincronizado
+                        ✓ Ativo
                       </Badge>
                     ) : (
                       <Badge className="bg-red-500/20 text-red-400 border-red-500/30">
-                        ✗ Erro
+                        ✗ Inativo
                       </Badge>
                     )}
-                    {integration.last_sync_at && (
+                    {process.updated_at && (
                       <p className="text-[10px] text-muted-foreground mt-1">
-                        {new Date(integration.last_sync_at).toLocaleDateString("pt-BR")}
+                        {new Date(process.updated_at).toLocaleDateString("pt-BR")}
                       </p>
                     )}
                   </div>
@@ -191,24 +204,24 @@ export function CourtDashboard() {
         </Card>
       )}
 
-      {/* Audiências Próximas */}
-      {upcomingHearings.length > 0 && (
+      {/* Eventos Próximos */}
+      {upcomingEvents.length > 0 && (
         <Card className="glass border-white/10 bg-orange-500/10 border-orange-500/20">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-orange-400">
               <Calendar className="h-5 w-5" />
-              Audiências Próximas (7 dias)
+              Eventos Próximos (7 dias)
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-2">
-              {upcomingHearings.map((hearing) => (
-                <div key={hearing.id} className="flex items-start justify-between p-2 rounded bg-white/5">
+              {(upcomingEvents as any[]).map((event) => (
+                <div key={event.id} className="flex items-start justify-between p-2 rounded bg-white/5">
                   <div>
-                    <p className="text-sm font-medium">{hearing.type}</p>
+                    <p className="text-sm font-medium">{event.event_type}</p>
                     <p className="text-xs text-muted-foreground">
-                      {new Date(hearing.scheduled_date).toLocaleDateString("pt-BR")} às{" "}
-                      {new Date(hearing.scheduled_date).toLocaleTimeString("pt-BR", {
+                      {new Date(event.event_date).toLocaleDateString("pt-BR")} às{" "}
+                      {new Date(event.event_date).toLocaleTimeString("pt-BR", {
                         hour: "2-digit",
                         minute: "2-digit",
                       })}
@@ -217,12 +230,12 @@ export function CourtDashboard() {
                   <Badge
                     variant="outline"
                     className={
-                      hearing.status === "scheduled"
+                      event.status === "scheduled"
                         ? "border-blue-500/30 text-blue-400"
                         : "border-green-500/30 text-green-400"
                     }
                   >
-                    {hearing.status === "scheduled" ? "Agendada" : "Realizada"}
+                    {event.status === "scheduled" ? "Agendado" : "Realizado"}
                   </Badge>
                 </div>
               ))}
@@ -231,27 +244,27 @@ export function CourtDashboard() {
         </Card>
       )}
 
-      {/* Últimas Alterações de Status */}
-      {caseStatuses && caseStatuses.length > 0 && (
+      {/* Documentos Recentes */}
+      {documents && documents.length > 0 && (
         <Card className="glass border-white/10">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <TrendingUp className="h-5 w-5" />
-              Últimas Alterações de Status
+              Documentos Recentes
             </CardTitle>
-            <CardDescription>Histórico dos casos monitorados</CardDescription>
+            <CardDescription>Últimos documentos processados</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-2 max-h-64 overflow-y-auto">
-              {caseStatuses.map((status) => (
-                <div key={status.id} className="flex items-start gap-2 p-2 rounded bg-white/5">
+              {(documents as any[]).map((doc) => (
+                <div key={doc.id} className="flex items-start gap-2 p-2 rounded bg-white/5">
                   <FileText className="h-4 w-4 mt-0.5 flex-shrink-0 text-muted-foreground" />
                   <div className="flex-1">
-                    <p className="text-sm font-medium capitalize">{status.status}</p>
-                    <p className="text-xs text-muted-foreground">{status.description || "Sem descrição"}</p>
+                    <p className="text-sm font-medium">{doc.document_type}</p>
+                    <p className="text-xs text-muted-foreground">{doc.file_name || "Sem nome"}</p>
                     <p className="text-[10px] text-muted-foreground/60 mt-1">
-                      {new Date(status.changed_at).toLocaleDateString("pt-BR")}{" "}
-                      {new Date(status.changed_at).toLocaleTimeString("pt-BR", {
+                      {new Date(doc.created_at).toLocaleDateString("pt-BR")}{" "}
+                      {new Date(doc.created_at).toLocaleTimeString("pt-BR", {
                         hour: "2-digit",
                         minute: "2-digit",
                       })}

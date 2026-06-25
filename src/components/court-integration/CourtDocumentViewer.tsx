@@ -18,18 +18,21 @@ export function CourtDocumentViewer({ processNumber }: CourtDocumentViewerProps)
     queryKey: ["court-documents", processNumber],
     queryFn: async () => {
       let query = supabase
-        .from("court_documents")
+        .from("documents")
         .select("*")
         .eq("is_deleted", false)
-        .order("retrieved_at", { ascending: false });
+        .order("created_at", { ascending: false });
 
       if (processNumber) {
         query = query.eq("process_number", processNumber);
       }
 
       const { data, error } = await query;
-      if (error) throw error;
-      return data as CourtDocument[];
+      if (error) {
+        console.warn("Erro ao buscar documentos:", error);
+        return [];
+      }
+      return data || [];
     },
   });
 
@@ -119,7 +122,7 @@ export function CourtDocumentViewer({ processNumber }: CourtDocumentViewerProps)
                         }
                       </p>
                       <p className="text-[10px] text-muted-foreground">
-                        {new Date(doc.retrieved_at).toLocaleDateString("pt-BR")}
+                        {new Date(doc.created_at).toLocaleDateString("pt-BR")}
                       </p>
                     </div>
                   </div>
@@ -151,10 +154,10 @@ export function CourtDocumentViewer({ processNumber }: CourtDocumentViewerProps)
                   }
                 </CardTitle>
                 <CardDescription className="mt-2 space-y-1">
-                  <p>Processo: {selectedDoc.process_number}</p>
+                  <p>Arquivo: {selectedDoc.file_name || "Sem nome"}</p>
                   <p>
-                    Recuperado em:{" "}
-                    {new Date(selectedDoc.retrieved_at).toLocaleDateString("pt-BR")}
+                    Criado em:{" "}
+                    {new Date(selectedDoc.created_at).toLocaleDateString("pt-BR")}
                   </p>
                 </CardDescription>
               </div>
