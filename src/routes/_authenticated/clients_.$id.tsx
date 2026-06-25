@@ -27,6 +27,7 @@ import { ContractDetailPanel } from "@/components/ContractDetailPanel";
 import { NewContractDialog } from "@/components/NewContractDialog";
 import { EventDetailPanel } from "@/components/EventDetailPanel";
 import { NewEventDialog } from "@/components/NewEventDialog";
+import { NewLeadDialog } from "@/components/NewLeadDialog";
 
 export const Route = createFileRoute("/_authenticated/clients_/$id")({
   head: () => ({ meta: [{ title: "Cliente 360° — Escritório Dra. Kelly Viana" }] }),
@@ -166,7 +167,7 @@ function Client360() {
           <TabsContent value="tasks" className="mt-4"><TasksTab /></TabsContent>
           <TabsContent value="agenda" className="mt-4"><EventsTab /></TabsContent>
           <TabsContent value="contracts" className="mt-4"><ContractsTab /></TabsContent>
-          <TabsContent value="leads" className="mt-4"><LeadsTab /></TabsContent>
+          <TabsContent value="leads" className="mt-4"><LeadsTab clientId={client.id} /></TabsContent>
           <TabsContent value="whatsapp" className="mt-4">
             <WhatsAppPanel
               clientId={client.id}
@@ -242,6 +243,8 @@ function OverviewTab({ client }: { client: any }) {
 }
 
 function LeadsTab({ clientId }: { clientId: string }) {
+  const [newLeadDialogOpen, setNewLeadDialogOpen] = useState(false);
+
   const { data: leads = [] } = useQuery({
     queryKey: ["client-leads", clientId],
     queryFn: async () => {
@@ -253,32 +256,86 @@ function LeadsTab({ clientId }: { clientId: string }) {
     },
   });
 
+  const leadEditFields: EditFieldConfig[] = [
+    { name: "case_type", label: "Tipo de Caso", type: "text", required: true },
+    {
+      name: "stage",
+      label: "Estágio",
+      type: "select",
+      options: Object.entries(STAGE_LABEL).map(([val, lbl]) => ({ value: val, label: lbl })),
+    },
+    {
+      name: "priority",
+      label: "Prioridade",
+      type: "select",
+      options: Object.entries(LEAD_PRIORITY).map(([val, obj]) => ({ value: val, label: obj.label })),
+    },
+    { name: "estimated_value", label: "Valor Estimado", type: "number" },
+    { name: "notes", label: "Observações", type: "textarea", rows: 3 },
+  ];
+
   if (leads.length === 0) {
     return (
-      <Soon
-        title="Sem processos vinculados"
-        text="Quando este cliente tiver leads ou processos, eles aparecerão aqui com histórico completo de tramitação."
-      />
+      <div className="space-y-4">
+        <div className="flex justify-end">
+          <Button onClick={() => setNewLeadDialogOpen(true)} className="gap-2">
+            + Novo Lead
+          </Button>
+        </div>
+        <Soon
+          title="Sem leads vinculados"
+          text="Quando este cliente tiver leads, eles aparecerão aqui com histórico completo."
+        />
+        {/* Dialog para novo lead */}
+        <NewLeadDialog
+          open={newLeadDialogOpen}
+          onOpenChange={setNewLeadDialogOpen}
+          clientId={clientId}
+        />
+      </div>
     );
   }
 
   return (
-    <div className="space-y-2">
-      {leads.map((l: any) => (
-        <div key={l.id} className="glass flex items-center justify-between gap-3 rounded-xl p-4">
-          <div>
-            <div className="text-sm font-medium">{l.case_type ?? "Caso sem categoria"}</div>
-            <div className="text-xs text-muted-foreground">
-              Estágio: {STAGE_LABEL[l.stage as LeadStage]} · Prioridade {LEAD_PRIORITY[l.priority as keyof typeof LEAD_PRIORITY].label}
+    <div className="space-y-4">
+      <div className="flex justify-end">
+        <Button onClick={() => setNewLeadDialogOpen(true)} className="gap-2">
+          + Novo Lead
+        </Button>
+      </div>
+      <div className="space-y-2">
+        {leads.map((l: any) => (
+          <div key={l.id} className="glass flex items-center justify-between gap-3 rounded-xl p-4">
+            <div className="flex-1">
+              <div className="text-sm font-medium">{l.case_type ?? "Caso sem categoria"}</div>
+              <div className="text-xs text-muted-foreground">
+                Estágio: {STAGE_LABEL[l.stage as LeadStage]} · Prioridade {LEAD_PRIORITY[l.priority as keyof typeof LEAD_PRIORITY].label}
+              </div>
             </div>
+            {l.estimated_value != null && (
+              <div className="text-sm tabular-nums text-emerald-300/80">
+                R$ {Number(l.estimated_value).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+              </div>
+            )}
+            <EditDialogButton
+              title="Editar Lead"
+              tableName="leads"
+              record={l}
+              fields={leadEditFields}
+              label="Editar"
+              size="sm"
+              variant="ghost"
+            />
           </div>
-          {l.estimated_value != null && (
-            <div className="text-sm tabular-nums text-emerald-300/80">
-              R$ {Number(l.estimated_value).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
-            </div>
-          )}
-        </div>
-      ))}
+        ))}
+      </div>
+
+      {/* Dialog para novo lead */}
+      <NewLeadDialog
+        open={newLeadDialogOpen}
+        onOpenChange={setNewLeadDialogOpen}
+        clientId={clientId}
+      />
     </div>
   );
 }

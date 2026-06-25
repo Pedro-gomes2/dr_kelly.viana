@@ -129,6 +129,13 @@ export function TaskDetailPanel({ taskId, onClose }: TaskDetailPanelProps) {
     },
     { name: "due_at", label: "Prazo", type: "date" },
     { name: "sla_hours", label: "SLA (horas)", type: "number" },
+    {
+      name: "assigned_to",
+      label: "Responsável",
+      type: "user-select",
+      userSelectTable: "profiles",
+      userSelectLabelCol: "full_name",
+    },
   ];
 
   return (

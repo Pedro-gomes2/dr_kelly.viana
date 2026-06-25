@@ -15,6 +15,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedWhatsappRouteImport } from './routes/_authenticated/whatsapp'
 import { Route as AuthenticatedTasksRouteImport } from './routes/_authenticated/tasks'
 import { Route as AuthenticatedProcessosRouteImport } from './routes/_authenticated/processos'
+import { Route as AuthenticatedIaGerencialRouteImport } from './routes/_authenticated/ia-gerencial'
 import { Route as AuthenticatedIaRouteImport } from './routes/_authenticated/ia'
 import { Route as AuthenticatedGovernancaRouteImport } from './routes/_authenticated/governanca'
 import { Route as AuthenticatedFinanceiroRouteImport } from './routes/_authenticated/financeiro'
@@ -22,6 +23,7 @@ import { Route as AuthenticatedEquipeRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedDocumentosRouteImport } from './routes/_authenticated/documentos'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedCrmRouteImport } from './routes/_authenticated/crm'
+import { Route as AuthenticatedCourtIntegrationRouteImport } from './routes/_authenticated/court-integration'
 import { Route as AuthenticatedClientsRouteImport } from './routes/_authenticated/clients'
 import { Route as AuthenticatedAgendaRouteImport } from './routes/_authenticated/agenda'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard.index'
@@ -61,6 +63,12 @@ const AuthenticatedProcessosRoute = AuthenticatedProcessosRouteImport.update({
   path: '/processos',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedIaGerencialRoute =
+  AuthenticatedIaGerencialRouteImport.update({
+    id: '/ia-gerencial',
+    path: '/ia-gerencial',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedIaRoute = AuthenticatedIaRouteImport.update({
   id: '/ia',
   path: '/ia',
@@ -96,6 +104,12 @@ const AuthenticatedCrmRoute = AuthenticatedCrmRouteImport.update({
   path: '/crm',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedCourtIntegrationRoute =
+  AuthenticatedCourtIntegrationRouteImport.update({
+    id: '/court-integration',
+    path: '/court-integration',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedClientsRoute = AuthenticatedClientsRouteImport.update({
   id: '/clients',
   path: '/clients',
@@ -152,6 +166,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/agenda': typeof AuthenticatedAgendaRoute
   '/clients': typeof AuthenticatedClientsRoute
+  '/court-integration': typeof AuthenticatedCourtIntegrationRoute
   '/crm': typeof AuthenticatedCrmRoute
   '/dashboard': typeof AuthenticatedDashboardRouteWithChildren
   '/documentos': typeof AuthenticatedDocumentosRoute
@@ -159,6 +174,7 @@ export interface FileRoutesByFullPath {
   '/financeiro': typeof AuthenticatedFinanceiroRoute
   '/governanca': typeof AuthenticatedGovernancaRoute
   '/ia': typeof AuthenticatedIaRoute
+  '/ia-gerencial': typeof AuthenticatedIaGerencialRoute
   '/processos': typeof AuthenticatedProcessosRoute
   '/tasks': typeof AuthenticatedTasksRoute
   '/whatsapp': typeof AuthenticatedWhatsappRoute
@@ -175,12 +191,14 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/agenda': typeof AuthenticatedAgendaRoute
   '/clients': typeof AuthenticatedClientsRoute
+  '/court-integration': typeof AuthenticatedCourtIntegrationRoute
   '/crm': typeof AuthenticatedCrmRoute
   '/documentos': typeof AuthenticatedDocumentosRoute
   '/equipe': typeof AuthenticatedEquipeRoute
   '/financeiro': typeof AuthenticatedFinanceiroRoute
   '/governanca': typeof AuthenticatedGovernancaRoute
   '/ia': typeof AuthenticatedIaRoute
+  '/ia-gerencial': typeof AuthenticatedIaGerencialRoute
   '/processos': typeof AuthenticatedProcessosRoute
   '/tasks': typeof AuthenticatedTasksRoute
   '/whatsapp': typeof AuthenticatedWhatsappRoute
@@ -199,6 +217,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/_authenticated/agenda': typeof AuthenticatedAgendaRoute
   '/_authenticated/clients': typeof AuthenticatedClientsRoute
+  '/_authenticated/court-integration': typeof AuthenticatedCourtIntegrationRoute
   '/_authenticated/crm': typeof AuthenticatedCrmRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRouteWithChildren
   '/_authenticated/documentos': typeof AuthenticatedDocumentosRoute
@@ -206,6 +225,7 @@ export interface FileRoutesById {
   '/_authenticated/financeiro': typeof AuthenticatedFinanceiroRoute
   '/_authenticated/governanca': typeof AuthenticatedGovernancaRoute
   '/_authenticated/ia': typeof AuthenticatedIaRoute
+  '/_authenticated/ia-gerencial': typeof AuthenticatedIaGerencialRoute
   '/_authenticated/processos': typeof AuthenticatedProcessosRoute
   '/_authenticated/tasks': typeof AuthenticatedTasksRoute
   '/_authenticated/whatsapp': typeof AuthenticatedWhatsappRoute
@@ -224,6 +244,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/agenda'
     | '/clients'
+    | '/court-integration'
     | '/crm'
     | '/dashboard'
     | '/documentos'
@@ -231,6 +252,7 @@ export interface FileRouteTypes {
     | '/financeiro'
     | '/governanca'
     | '/ia'
+    | '/ia-gerencial'
     | '/processos'
     | '/tasks'
     | '/whatsapp'
@@ -247,12 +269,14 @@ export interface FileRouteTypes {
     | '/auth'
     | '/agenda'
     | '/clients'
+    | '/court-integration'
     | '/crm'
     | '/documentos'
     | '/equipe'
     | '/financeiro'
     | '/governanca'
     | '/ia'
+    | '/ia-gerencial'
     | '/processos'
     | '/tasks'
     | '/whatsapp'
@@ -270,6 +294,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/_authenticated/agenda'
     | '/_authenticated/clients'
+    | '/_authenticated/court-integration'
     | '/_authenticated/crm'
     | '/_authenticated/dashboard'
     | '/_authenticated/documentos'
@@ -277,6 +302,7 @@ export interface FileRouteTypes {
     | '/_authenticated/financeiro'
     | '/_authenticated/governanca'
     | '/_authenticated/ia'
+    | '/_authenticated/ia-gerencial'
     | '/_authenticated/processos'
     | '/_authenticated/tasks'
     | '/_authenticated/whatsapp'
@@ -340,6 +366,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProcessosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/ia-gerencial': {
+      id: '/_authenticated/ia-gerencial'
+      path: '/ia-gerencial'
+      fullPath: '/ia-gerencial'
+      preLoaderRoute: typeof AuthenticatedIaGerencialRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/ia': {
       id: '/_authenticated/ia'
       path: '/ia'
@@ -387,6 +420,13 @@ declare module '@tanstack/react-router' {
       path: '/crm'
       fullPath: '/crm'
       preLoaderRoute: typeof AuthenticatedCrmRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/court-integration': {
+      id: '/_authenticated/court-integration'
+      path: '/court-integration'
+      fullPath: '/court-integration'
+      preLoaderRoute: typeof AuthenticatedCourtIntegrationRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/clients': {
@@ -483,6 +523,7 @@ const AuthenticatedDashboardRouteWithChildren =
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAgendaRoute: typeof AuthenticatedAgendaRoute
   AuthenticatedClientsRoute: typeof AuthenticatedClientsRoute
+  AuthenticatedCourtIntegrationRoute: typeof AuthenticatedCourtIntegrationRoute
   AuthenticatedCrmRoute: typeof AuthenticatedCrmRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRouteWithChildren
   AuthenticatedDocumentosRoute: typeof AuthenticatedDocumentosRoute
@@ -490,6 +531,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedFinanceiroRoute: typeof AuthenticatedFinanceiroRoute
   AuthenticatedGovernancaRoute: typeof AuthenticatedGovernancaRoute
   AuthenticatedIaRoute: typeof AuthenticatedIaRoute
+  AuthenticatedIaGerencialRoute: typeof AuthenticatedIaGerencialRoute
   AuthenticatedProcessosRoute: typeof AuthenticatedProcessosRoute
   AuthenticatedTasksRoute: typeof AuthenticatedTasksRoute
   AuthenticatedWhatsappRoute: typeof AuthenticatedWhatsappRoute
@@ -499,6 +541,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAgendaRoute: AuthenticatedAgendaRoute,
   AuthenticatedClientsRoute: AuthenticatedClientsRoute,
+  AuthenticatedCourtIntegrationRoute: AuthenticatedCourtIntegrationRoute,
   AuthenticatedCrmRoute: AuthenticatedCrmRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRouteWithChildren,
   AuthenticatedDocumentosRoute: AuthenticatedDocumentosRoute,
@@ -506,6 +549,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedFinanceiroRoute: AuthenticatedFinanceiroRoute,
   AuthenticatedGovernancaRoute: AuthenticatedGovernancaRoute,
   AuthenticatedIaRoute: AuthenticatedIaRoute,
+  AuthenticatedIaGerencialRoute: AuthenticatedIaGerencialRoute,
   AuthenticatedProcessosRoute: AuthenticatedProcessosRoute,
   AuthenticatedTasksRoute: AuthenticatedTasksRoute,
   AuthenticatedWhatsappRoute: AuthenticatedWhatsappRoute,

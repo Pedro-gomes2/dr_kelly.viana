@@ -48,6 +48,8 @@ type Lead = {
 function CrmPage() {
   const qc = useQueryClient();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterPriority, setFilterPriority] = useState<string>("");
 
   const { data: leads = [] } = useQuery<Lead[]>({
     queryKey: ["leads"],
@@ -60,6 +62,19 @@ function CrmPage() {
       if (error) throw error;
       return (data ?? []) as Lead[];
     },
+  });
+
+  // Filtrar leads por busca e prioridade
+  const filteredLeads = leads.filter((lead) => {
+    const matchesSearch = !searchQuery ||
+      lead.contact_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      lead.contact_email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      lead.contact_phone?.includes(searchQuery) ||
+      lead.case_type?.toLowerCase().includes(searchQuery.toLowerCase());
+
+    const matchesPriority = !filterPriority || lead.priority === filterPriority;
+
+    return matchesSearch && matchesPriority;
   });
 
   const moveStage = useMutation({
@@ -91,7 +106,19 @@ function CrmPage() {
     moveStage.mutate({ id: lead.id, stage: newStage });
   };
 
-  const byStage = (s: LeadStage) => leads.filter((l) => l.stage === s);
+  const byStage = (s: LeadStage) => filteredLeads.filter((l) => l.stage === s);
+
+  // Métricas do funil
+  const metrics = {
+    total: filteredLeads.length,
+    value: filteredLeads.reduce((sum, l) => sum + (l.estimated_value || 0), 0),
+    byPriority: {
+      critica: filteredLeads.filter((l) => l.priority === "critica").length,
+      alta: filteredLeads.filter((l) => l.priority === "alta").length,
+      media: filteredLeads.filter((l) => l.priority === "media").length,
+      baixa: filteredLeads.filter((l) => l.priority === "baixa").length,
+    },
+  };
 
   return (
     <AppShell
@@ -99,6 +126,64 @@ function CrmPage() {
       subtitle="10 estágios obrigatórios · arraste para mover"
       actions={<NewLeadButton />}
     >
+      {/* Filtros e Métricas */}
+      <div className="glass mb-6 rounded-2xl p-4 space-y-4">
+        <div className="grid gap-4 md:grid-cols-4">
+          <div>
+            <div className="text-xs uppercase tracking-wider text-muted-foreground">Total de Leads</div>
+            <div className="text-2xl font-bold mt-1">{metrics.total}</div>
+          </div>
+          <div>
+            <div className="text-xs uppercase tracking-wider text-muted-foreground">Valor em Pipeline</div>
+            <div className="text-2xl font-bold text-emerald-400 mt-1">
+              {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(metrics.value)}
+            </div>
+          </div>
+          <div className="col-span-2 grid grid-cols-4 gap-2">
+            <div className="text-center">
+              <div className="text-xs text-red-400 font-semibold">{metrics.byPriority.critica}</div>
+              <div className="text-[10px] text-muted-foreground">Crítica</div>
+            </div>
+            <div className="text-center">
+              <div className="text-xs text-orange-400 font-semibold">{metrics.byPriority.alta}</div>
+              <div className="text-[10px] text-muted-foreground">Alta</div>
+            </div>
+            <div className="text-center">
+              <div className="text-xs text-yellow-400 font-semibold">{metrics.byPriority.media}</div>
+              <div className="text-[10px] text-muted-foreground">Média</div>
+            </div>
+            <div className="text-center">
+              <div className="text-xs text-blue-400 font-semibold">{metrics.byPriority.baixa}</div>
+              <div className="text-[10px] text-muted-foreground">Baixa</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Busca e Filtros */}
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="flex-1">
+            <Input
+              placeholder="Buscar por nome, email, telefone ou tipo de caso..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="bg-white/5 border-white/10"
+            />
+          </div>
+          <Select value={filterPriority} onValueChange={setFilterPriority}>
+            <SelectTrigger className="sm:w-48 bg-white/5 border-white/10">
+              <SelectValue placeholder="Filtrar por prioridade" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">Todas as prioridades</SelectItem>
+              <SelectItem value="critica">🔴 Crítica</SelectItem>
+              <SelectItem value="alta">🟠 Alta</SelectItem>
+              <SelectItem value="media">🟡 Média</SelectItem>
+              <SelectItem value="baixa">🔵 Baixa</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
       <DndContext sensors={sensors} onDragEnd={onDragEnd}>
         <div className="scroll-x -mx-2 flex gap-4 overflow-x-auto px-2 pb-4">
           {FUNNEL_STAGES.map((s, idx) => (

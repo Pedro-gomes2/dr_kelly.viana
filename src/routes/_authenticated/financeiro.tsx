@@ -50,6 +50,20 @@ export const Route = createFileRoute("/_authenticated/financeiro")({
 
 function FinanceiroPage() {
   const qc = useQueryClient();
+  const [filterClientId, setFilterClientId] = useState<string>("");
+
+  const { data: clients = [] } = useQuery({
+    queryKey: ["clients-lite"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("clients")
+        .select("id, full_name")
+        .eq("is_deleted", false)
+        .order("full_name");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
 
   const { data: kpis } = useQuery({
     queryKey: ["office-kpis"],
@@ -61,26 +75,36 @@ function FinanceiroPage() {
   });
 
   const { data: contracts = [] } = useQuery({
-    queryKey: ["contracts"],
+    queryKey: ["contracts", filterClientId],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from("contracts")
         .select("*, clients(full_name)")
-        .eq("is_deleted", false)
-        .order("created_at", { ascending: false });
+        .eq("is_deleted", false);
+
+      if (filterClientId) {
+        query = query.eq("client_id", filterClientId);
+      }
+
+      const { data, error } = await query.order("created_at", { ascending: false });
       if (error) throw error;
       return data ?? [];
     },
   });
 
   const { data: installments = [] } = useQuery({
-    queryKey: ["installments"],
+    queryKey: ["installments", filterClientId],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from("installments")
         .select("*, clients(full_name), contracts(title)")
-        .order("due_date", { ascending: true })
-        .limit(200);
+        .order("due_date", { ascending: true });
+
+      if (filterClientId) {
+        query = query.eq("client_id", filterClientId);
+      }
+
+      const { data, error } = await query.limit(200);
       if (error) throw error;
       return data ?? [];
     },
@@ -139,7 +163,29 @@ function FinanceiroPage() {
         />
       </motion.div>
 
-      <Tabs defaultValue="parcelas" className="mt-8">
+      {/* Filtro por Cliente */}
+      <div className="mt-8 flex items-end gap-3">
+        <div className="flex-1 max-w-xs">
+          <Label htmlFor="filter-client" className="text-xs uppercase tracking-wider text-muted-foreground">
+            Filtrar por Cliente
+          </Label>
+          <Select value={filterClientId} onValueChange={setFilterClientId}>
+            <SelectTrigger id="filter-client" className="mt-2">
+              <SelectValue placeholder="Todos os clientes" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">Todos os clientes</SelectItem>
+              {clients.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.full_name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <Tabs defaultValue="parcelas" className="mt-6">
         <TabsList className="bg-white/5">
           <TabsTrigger value="parcelas">Régua de Parcelas</TabsTrigger>
           <TabsTrigger value="contratos">Contratos</TabsTrigger>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Edit2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -25,10 +25,12 @@ import { supabase } from "@/integrations/supabase/client";
 export interface EditFieldConfig {
   name: string;
   label: string;
-  type: "text" | "textarea" | "select" | "date" | "number" | "email" | "tel";
+  type: "text" | "textarea" | "select" | "date" | "number" | "email" | "tel" | "user-select";
   placeholder?: string;
   required?: boolean;
   options?: Array<{ value: string | number; label: string }>;
+  userSelectTable?: string;
+  userSelectLabelCol?: string;
   rows?: number;
   pattern?: string;
 }
@@ -46,6 +48,31 @@ export interface EditDialogProps {
   triggerVariant?: "default" | "outline" | "ghost" | "secondary";
 }
 
+function useUserSelectOptions(fields: EditFieldConfig[]) {
+  const [optionsMap, setOptionsMap] = useState<Record<string, Array<{ value: string; label: string }>>>({});
+
+  useEffect(() => {
+    const userSelectFields = fields.filter((f) => f.type === "user-select" && f.userSelectTable);
+    if (userSelectFields.length === 0) return;
+
+    userSelectFields.forEach(async (field) => {
+      const labelCol = field.userSelectLabelCol ?? "full_name";
+      const { data } = await supabase
+        .from(field.userSelectTable as any)
+        .select(`id,${labelCol}`)
+        .order(labelCol);
+      if (data) {
+        setOptionsMap((prev) => ({
+          ...prev,
+          [field.name]: data.map((r: any) => ({ value: r.id, label: r[labelCol] ?? r.id })),
+        }));
+      }
+    });
+  }, [fields]);
+
+  return optionsMap;
+}
+
 export function EditDialog({
   open,
   onOpenChange,
@@ -61,6 +88,7 @@ export function EditDialog({
   const qc = useQueryClient();
   const [formData, setFormData] = useState<Record<string, any>>(record);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const userSelectOptions = useUserSelectOptions(fields);
 
   const validate = (): boolean => {
     const newErrors: Record<string, string> = {};
@@ -78,9 +106,10 @@ export function EditDialog({
       }
 
       if (field.type === "tel" && formData[field.name]) {
-        const phoneRegex = /^\d{10,11}$/;
-        if (!phoneRegex.test(formData[field.name].replace(/\D/g, ""))) {
-          newErrors[field.name] = "Telefone inválido (10-11 dígitos)";
+        const phoneDigits = formData[field.name].replace(/\D/g, "");
+        // Aceitar telefones com 8+ dígitos (Supabase requer mínimo 8)
+        if (phoneDigits.length < 8) {
+          newErrors[field.name] = "Telefone deve ter no mínimo 8 dígitos";
         }
       }
 
@@ -98,13 +127,22 @@ export function EditDialog({
 
   const update = useMutation({
     mutationFn: async () => {
+      const { phone_normalized, whatsapp_normalized, ...dataToUpdate } = formData;
+
+      // Converter sentinela "nenhum" para null nos campos user-select
+      for (const field of fields) {
+        if (field.type === "user-select" && dataToUpdate[field.name] === "__none__") {
+          dataToUpdate[field.name] = null;
+        }
+      }
+
       const { error } = await supabase
         .from(tableName)
-        .update(formData)
+        .update(dataToUpdate)
         .eq("id", record.id);
 
       if (error) throw error;
-      return formData;
+      return dataToUpdate;
     },
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: [tableName] });
@@ -229,6 +267,25 @@ export function EditDialog({
                     <SelectContent>
                       {field.options?.map((opt) => (
                         <SelectItem key={opt.value} value={String(opt.value)}>
+                          {opt.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+
+                {field.type === "user-select" && (
+                  <Select
+                    value={formData[field.name] ?? ""}
+                    onValueChange={(value) => handleChange(field.name, value)}
+                  >
+                    <SelectTrigger className={errors[field.name] ? "border-red-500" : ""}>
+                      <SelectValue placeholder="Selecione um colaborador..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">— Nenhum —</SelectItem>
+                      {(userSelectOptions[field.name] ?? []).map((opt) => (
+                        <SelectItem key={opt.value} value={opt.value}>
                           {opt.label}
                         </SelectItem>
                       ))}

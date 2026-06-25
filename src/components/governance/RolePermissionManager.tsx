@@ -1,6 +1,7 @@
-// Componente para gerenciar Role Permissions com Edit/Delete
+// Componente para gerenciar Role Permissions com Edit/Delete/Create
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   RolePermission,
   PermissionScope,
@@ -316,6 +317,182 @@ function DeleteConfirmDialog({
   );
 }
 
+interface CreatePermissionDialogProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onCreate: (data: any) => Promise<void>;
+}
+
+function CreatePermissionDialog({
+  isOpen,
+  onClose,
+  onCreate,
+}: CreatePermissionDialogProps) {
+  const [isLoading, setIsLoading] = useState(false);
+  const [form, setForm] = useState({
+    role: "",
+    table_name: "",
+    action: "select" as PermissionAction,
+    scope: "table" as PermissionScope,
+    allowed_columns: "",
+    row_condition: "",
+  });
+
+  const handleCreate = async () => {
+    setIsLoading(true);
+    try {
+      if (!form.role || !form.table_name) {
+        toast.error("Role e Tabela são obrigatórias");
+        return;
+      }
+
+      const data: any = {
+        role: form.role,
+        table_name: form.table_name,
+        action: form.action,
+        scope: form.scope,
+      };
+
+      if (form.scope === "column" && form.allowed_columns.trim()) {
+        data.allowed_columns = form.allowed_columns
+          .split(",")
+          .map((c) => c.trim());
+      }
+
+      if (form.scope === "row" && form.row_condition.trim()) {
+        data.row_condition = form.row_condition;
+      }
+
+      await onCreate(data);
+      setForm({
+        role: "",
+        table_name: "",
+        action: "select",
+        scope: "table",
+        allowed_columns: "",
+        row_condition: "",
+      });
+      onClose();
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-[500px]">
+        <DialogHeader>
+          <DialogTitle>Criar Nova Permissão</DialogTitle>
+          <DialogDescription>
+            Adicione uma nova permissão para um usuário/role
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 py-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="text-sm font-medium">Role *</label>
+              <Select value={form.role} onValueChange={(v) => setForm((p) => ({ ...p, role: v }))}>
+                <SelectTrigger className="mt-1">
+                  <SelectValue placeholder="Selecione..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {ROLES.map((role) => (
+                    <SelectItem key={role} value={role}>
+                      {formatRoleLabel(role)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="text-sm font-medium">Tabela *</label>
+              <Select value={form.table_name} onValueChange={(v) => setForm((p) => ({ ...p, table_name: v }))}>
+                <SelectTrigger className="mt-1">
+                  <SelectValue placeholder="Selecione..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {TABLES.map((table) => (
+                    <SelectItem key={table} value={table}>
+                      {formatTableName(table)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="text-sm font-medium">Ação</label>
+              <Select value={form.action} onValueChange={(v) => setForm((p) => ({ ...p, action: v as PermissionAction }))}>
+                <SelectTrigger className="mt-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {ACTIONS.map((action) => (
+                    <SelectItem key={action} value={action}>
+                      {formatPermissionAction(action)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="text-sm font-medium">Escopo</label>
+              <Select value={form.scope} onValueChange={(v) => setForm((p) => ({ ...p, scope: v as PermissionScope }))}>
+                <SelectTrigger className="mt-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {SCOPES.map((scope) => (
+                    <SelectItem key={scope} value={scope}>
+                      {formatPermissionScope(scope)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {form.scope === "column" && (
+            <div>
+              <label className="text-sm font-medium">Colunas Permitidas</label>
+              <Input
+                placeholder="nome, email, telefone (separadas por vírgula)"
+                value={form.allowed_columns}
+                onChange={(e) => setForm((p) => ({ ...p, allowed_columns: e.target.value }))}
+                className="mt-1"
+              />
+            </div>
+          )}
+
+          {form.scope === "row" && (
+            <div>
+              <label className="text-sm font-medium">Condição SQL</label>
+              <Input
+                placeholder="Ex: status != 'arquivado'"
+                value={form.row_condition}
+                onChange={(e) => setForm((p) => ({ ...p, row_condition: e.target.value }))}
+                className="mt-1"
+              />
+            </div>
+          )}
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={isLoading}>
+            Cancelar
+          </Button>
+          <Button onClick={handleCreate} disabled={isLoading}>
+            {isLoading ? "Criando..." : "Criar Permissão"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 interface RolePermissionManagerProps {
   roleFilter?: string;
   tableFilter?: string;
@@ -333,6 +510,7 @@ export function RolePermissionManager({
   );
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [filterRole, setFilterRole] = useState(roleFilter || "");
   const [filterTable, setFilterTable] = useState(tableFilter || "");
 
@@ -375,6 +553,20 @@ export function RolePermissionManager({
     },
   });
 
+  // Mutation para criar permissão
+  const createMutation = useMutation({
+    mutationFn: async (data: any) => {
+      return RolePermissionsService.createPermission(data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["role-permissions"] });
+      toast.success("Permissão criada com sucesso");
+    },
+    onError: (error: any) => {
+      toast.error(error.message || "Erro ao criar permissão");
+    },
+  });
+
   const handleEdit = (permission: RolePermission) => {
     setSelectedPermission(permission);
     setIsEditOpen(true);
@@ -387,6 +579,14 @@ export function RolePermissionManager({
 
   return (
     <div className="space-y-6">
+      {/* Botão Criar Permissão */}
+      <div className="flex justify-end">
+        <Button onClick={() => setIsCreateOpen(true)} className="gap-2">
+          <Plus className="w-4 h-4" />
+          Nova Permissão
+        </Button>
+      </div>
+
       {/* Filters */}
       <div className="flex gap-4">
         <div>
@@ -473,6 +673,12 @@ export function RolePermissionManager({
       </div>
 
       {/* Modals */}
+      <CreatePermissionDialog
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        onCreate={createMutation.mutateAsync}
+      />
+
       <EditPermissionDialog
         permission={selectedPermission}
         isOpen={isEditOpen}

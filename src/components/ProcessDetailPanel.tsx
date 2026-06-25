@@ -1,10 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { X, Edit2, Plus, AlertCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { EditDialogButton, type EditFieldConfig } from "@/components/EditDialog";
+import { NewTaskDialog } from "@/components/NewTaskDialog";
+import { NewEventDialog } from "@/components/NewEventDialog";
 import { PROCESS_STATUS_META, type ProcessStatus } from "@/lib/operational";
 import { formatDate, formatCurrency } from "@/lib/dashboards";
 
@@ -14,6 +17,9 @@ interface ProcessDetailPanelProps {
 }
 
 export function ProcessDetailPanel({ processId, onClose }: ProcessDetailPanelProps) {
+  const [newTaskDialogOpen, setNewTaskDialogOpen] = useState(false);
+  const [newEventDialogOpen, setNewEventDialogOpen] = useState(false);
+
   const { data: process, isLoading } = useQuery({
     queryKey: ["process", processId],
     queryFn: async () => {
@@ -80,6 +86,7 @@ export function ProcessDetailPanel({ processId, onClose }: ProcessDetailPanelPro
   const editFields: EditFieldConfig[] = [
     { name: "cnj_number", label: "Nº CNJ", type: "text" },
     { name: "internal_number", label: "Nº Interno", type: "text" },
+    { name: "area", label: "Área / Especialidade", type: "text" },
     { name: "court", label: "Tribunal / Vara", type: "text" },
     { name: "jurisdiction", label: "Comarca", type: "text" },
     { name: "adverse_party", label: "Parte Adversa", type: "text" },
@@ -94,6 +101,13 @@ export function ProcessDetailPanel({ processId, onClose }: ProcessDetailPanelPro
       })),
     },
     { name: "next_deadline", label: "Próximo Prazo", type: "date" },
+    {
+      name: "responsible_id",
+      label: "Responsável",
+      type: "user-select",
+      userSelectTable: "profiles",
+      userSelectLabelCol: "full_name",
+    },
     { name: "notes", label: "Observações", type: "textarea", rows: 4 },
   ];
 
@@ -164,7 +178,13 @@ export function ProcessDetailPanel({ processId, onClose }: ProcessDetailPanelPro
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-sm">Tarefas ({relatedTasks.length})</CardTitle>
-                <Button variant="ghost" size="sm" className="h-6 w-6 p-0">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 w-6 p-0"
+                  onClick={() => setNewTaskDialogOpen(true)}
+                  title="Criar nova tarefa"
+                >
                   <Plus className="h-3 w-3" />
                 </Button>
               </div>
@@ -189,7 +209,13 @@ export function ProcessDetailPanel({ processId, onClose }: ProcessDetailPanelPro
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-sm">Eventos ({relatedEvents.length})</CardTitle>
-                <Button variant="ghost" size="sm" className="h-6 w-6 p-0">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 w-6 p-0"
+                  onClick={() => setNewEventDialogOpen(true)}
+                  title="Criar novo evento"
+                >
                   <Plus className="h-3 w-3" />
                 </Button>
               </div>
@@ -234,6 +260,18 @@ export function ProcessDetailPanel({ processId, onClose }: ProcessDetailPanelPro
           variant="default"
         />
       </div>
+
+      {/* Diálogos de criação */}
+      <NewTaskDialog
+        open={newTaskDialogOpen}
+        onOpenChange={setNewTaskDialogOpen}
+        defaultProcessId={processId}
+      />
+      <NewEventDialog
+        open={newEventDialogOpen}
+        onOpenChange={setNewEventDialogOpen}
+        defaultProcessId={processId}
+      />
     </div>
   );
 }
