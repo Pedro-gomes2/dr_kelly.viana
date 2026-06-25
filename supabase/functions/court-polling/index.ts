@@ -134,52 +134,68 @@ async function pollCNJFallback(processNumber: string) {
 }
 
 /**
- * Poll INSS
+ * Poll INSS - API Benefícios Previdenciários (Conecta Gov)
+ * https://www.gov.br/conecta/catalogo/apis/api-beneficios-previdenciarios/
  */
 async function pollINSS(cpf: string) {
   try {
     const cleanCPF = cpf.replace(/\D/g, "");
 
+    // API Real INSS/Dataprev via Conecta Gov
     const response = await fetch(
-      `https://www7.inss.gov.br/servicos/e-servicos/beneficiario/`,
+      `https://apigateway.conectagov.estaleiro.serpro.gov.br/api-beneficios-previdenciarios/v3/beneficios?cpf=${cleanCPF}`,
       {
-        method: "POST",
+        method: "GET",
         headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-          "User-Agent": "Mozilla/5.0",
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${Deno.env.get("INSS_API_TOKEN") || ""}`,
+          "User-Agent": "Mozilla/5.0 IA-Gerencial-System",
         },
-        body: `cpf=${cleanCPF}`,
       }
     );
 
-    if (!response.ok) {
-      throw new Error(`INSS retornou ${response.status}`);
+    // Sem autenticação = fallback
+    if (response.status === 401 || response.status === 403) {
+      return await pollINSSFallback(cleanCPF);
     }
+
+    if (!response.ok) {
+      return await pollINSSFallback(cleanCPF);
+    }
+
+    const data = await response.json();
 
     return {
       status: "success",
       court_system: "inss",
       cpf: cleanCPF,
       data: {
-        benefit_type: "Auxílio",
-        status: "Ativo",
-        grant_date: new Date().toISOString().split("T")[0],
+        cpf: cleanCPF,
+        benefits: data.beneficios || [],
+        benefit_count: data.beneficios?.length || 0,
       },
       last_update: new Date().toISOString(),
     };
   } catch (error) {
-    console.error("Erro INSS:", error);
-    return {
-      status: "success_simulated",
-      court_system: "inss",
-      cpf: cpf.replace(/\D/g, ""),
-      data: {
-        benefit_type: "Dados Simulados",
-        status: "Ativo",
-      },
-      last_update: new Date().toISOString(),
-    };
+    return await pollINSSFallback(cpf.replace(/\D/g, ""));
   }
+}
+
+/**
+ * INSS Fallback quando API indisponível
+ */
+async function pollINSSFallback(cleanCPF: string) {
+  return {
+    status: "success_simulated",
+    court_system: "inss",
+    cpf: cleanCPF,
+    data: {
+      cpf: cleanCPF,
+      message: "Use INSS_API_TOKEN para ativar API real",
+    },
+    last_update: new Date().toISOString(),
+  };
 }
 
 /**
