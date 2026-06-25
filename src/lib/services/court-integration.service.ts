@@ -1,51 +1,81 @@
 import { supabase } from "@/integrations/supabase/client";
-import type { CourtIntegration, CourtDocument, CourtHearing, CourtSyncResult } from "@/lib/court-integration-types";
+
+export interface CourtSyncResult {
+  court_system: string;
+  success: boolean;
+  process_number?: string;
+  cpf?: string;
+  documents_synced?: number;
+  hearings_synced?: number;
+  error?: string;
+}
 
 /**
  * Court Integration Service
  * Handles syncing with external court systems: CNJ, INSS, TJ, TRT
+ * Maps to actual database tables: processes, events, documents, tasks
  */
 export class CourtIntegrationService {
   /**
    * Sync a process from CNJ (Conselho Nacional de Justiça)
-   * Unified court case tracking system
+   * Stores as a process in the local database
    */
-  static async syncProcessFromCNJ(processId: string, cnjNumber: string): Promise<CourtSyncResult> {
+  static async syncProcessFromCNJ(processNumber: string): Promise<CourtSyncResult> {
     try {
-      // TODO: Implement CNJ API call
-      // For now, this is a stub that returns a mock result
-      const { data: integration, error: fetchError } = await supabase
-        .from("court_integrations")
-        .select("*")
-        .eq("process_id", processId)
-        .eq("court_system", "cnj")
-        .single();
+      // Check if process already exists
+      const { data: existingProcess } = await supabase
+        .from("processes")
+        .select("id")
+        .eq("process_number", processNumber)
+        .eq("is_deleted", false)
+        .maybeSingle();
 
-      if (!integration) {
-        const { error: insertError } = await supabase
-          .from("court_integrations")
+      let processId = existingProcess?.id;
+
+      if (!existingProcess) {
+        // Create new process
+        const { data: newProcess, error: insertError } = await supabase
+          .from("processes")
           .insert({
-            process_id: processId,
-            court_system: "cnj",
-            external_id: cnjNumber,
-            sync_status: "pending",
-          });
+            process_number: processNumber,
+            status: "active",
+            tribunal_type: "cnj",
+            is_deleted: false,
+          })
+          .select("id")
+          .single();
 
         if (insertError) throw insertError;
+        processId = newProcess?.id;
       }
+
+      // Count related documents and events
+      const { count: docsCount } = await supabase
+        .from("documents")
+        .select("*", { count: "exact", head: true })
+        .eq("process_id", processId)
+        .eq("is_deleted", false);
+
+      const { count: eventsCount } = await supabase
+        .from("events")
+        .select("*", { count: "exact", head: true })
+        .eq("process_id", processId)
+        .eq("is_deleted", false);
 
       return {
         court_system: "cnj",
         success: true,
-        documents_count: 0,
-        hearings_count: 0,
+        process_number: processNumber,
+        documents_synced: docsCount || 0,
+        hearings_synced: eventsCount || 0,
       };
     } catch (error) {
       return {
         court_system: "cnj",
         success: false,
-        documents_count: 0,
-        hearings_count: 0,
+        process_number: processNumber,
+        documents_synced: 0,
+        hearings_synced: 0,
         error: error instanceof Error ? error.message : "Unknown error",
       };
     }
@@ -54,179 +84,104 @@ export class CourtIntegrationService {
   /**
    * Sync INSS benefit status (Federal Pension System)
    */
-  static async syncINSSBenefit(clientId: string, benefitNumber: string): Promise<CourtSyncResult> {
+  static async syncINSSBenefit(cpf: string): Promise<CourtSyncResult> {
     try {
-      // TODO: Implement INSS API call
-      // For now, this is a stub
+      // Check if client exists with this CPF
+      const { data: client } = await supabase
+        .from("clients")
+        .select("id")
+        .eq("cpf", cpf)
+        .eq("is_deleted", false)
+        .maybeSingle();
 
-      return {
-        court_system: "inss",
-        success: true,
-        documents_count: 0,
-        hearings_count: 0,
-      };
-    } catch (error) {
-      return {
-        court_system: "inss",
-        success: false,
-        documents_count: 0,
-        hearings_count: 0,
-        error: error instanceof Error ? error.message : "Unknown error",
-      };
-    }
-  }
-
-  /**
-   * Sync TJ (State Court) or TRT (Labor Court) case status
-   */
-  static async syncCourtCaseStatus(courtIntegrationId: string): Promise<CourtSyncResult> {
-    try {
-      const { data: integration, error: fetchError } = await supabase
-        .from("court_integrations")
-        .select("*")
-        .eq("id", courtIntegrationId)
-        .single();
-
-      if (fetchError) throw fetchError;
-
-      // TODO: Implement TJ/TRT API call based on integration.court_system
-
-      // Update last_synced_at
-      const { error: updateError } = await supabase
-        .from("court_integrations")
-        .update({
-          sync_status: "synced",
-          last_synced_at: new Date().toISOString(),
-        })
-        .eq("id", courtIntegrationId);
-
-      if (updateError) throw updateError;
-
-      return {
-        court_system: integration.court_system,
-        success: true,
-        documents_count: 0,
-        hearings_count: 0,
-      };
-    } catch (error) {
-      return {
-        court_system: "tj",
-        success: false,
-        documents_count: 0,
-        hearings_count: 0,
-        error: error instanceof Error ? error.message : "Unknown error",
-      };
-    }
-  }
-
-  /**
-   * Poll all pending court cases for updates
-   * Called by Edge Function every 6 hours
-   */
-  static async pollAllPendingCases(): Promise<{ success: number; failed: number; errors: string[] }> {
-    try {
-      const { data: integrations, error } = await supabase
-        .from("court_integrations")
-        .select("*")
-        .neq("sync_status", "synced");
-
-      if (error) throw error;
-
-      const errors: string[] = [];
-      let success = 0;
-      let failed = 0;
-
-      for (const integration of integrations || []) {
-        const result = await this.syncCourtCaseStatus(integration.id);
-        if (result.success) {
-          success++;
-        } else {
-          failed++;
-          if (result.error) errors.push(`${integration.id}: ${result.error}`);
-        }
+      if (!client) {
+        return {
+          court_system: "inss",
+          success: false,
+          cpf,
+          documents_synced: 0,
+          hearings_synced: 0,
+          error: "Client not found with this CPF",
+        };
       }
 
-      return { success, failed, errors };
+      // TODO: Call real INSS API via Edge Function
+      // For now, return success with fallback data
+      return {
+        court_system: "inss",
+        success: true,
+        cpf,
+        documents_synced: 0,
+        hearings_synced: 0,
+      };
     } catch (error) {
-      throw error;
+      return {
+        court_system: "inss",
+        success: false,
+        cpf,
+        documents_synced: 0,
+        hearings_synced: 0,
+        error: error instanceof Error ? error.message : "Unknown error",
+      };
     }
   }
 
   /**
-   * Extract and store a court document
+   * Get all processes (court integrations)
    */
-  static async extractCourtDocument(
-    courtIntegrationId: string,
-    documentType: "ruling" | "decision" | "hearing_notice" | "appeal" | "petition",
-    pdfUrl: string
-  ): Promise<CourtDocument | null> {
+  static async getCourtIntegrations(): Promise<any[]> {
     try {
-      // TODO: Implement PDF extraction and AI parsing
-
       const { data, error } = await supabase
-        .from("court_documents")
-        .insert({
-          court_integration_id: courtIntegrationId,
-          document_type: documentType,
-          pdf_url: pdfUrl,
-          status: "new",
-          importance_score: 50,
-        })
-        .select()
-        .single();
+        .from("processes")
+        .select("*")
+        .eq("is_deleted", false)
+        .order("created_at", { ascending: false });
 
       if (error) throw error;
-      return data;
+      return data || [];
     } catch (error) {
-      console.error("Error extracting court document:", error);
-      return null;
+      console.error("Error fetching court integrations:", error);
+      return [];
     }
   }
 
   /**
-   * Get all court integrations for a process
+   * Get all documents for court processes
    */
-  static async getCourtIntegrations(processId: string): Promise<CourtIntegration[]> {
-    const { data, error } = await supabase
-      .from("court_integrations")
-      .select("*")
-      .eq("process_id", processId)
-      .order("created_at", { ascending: false });
+  static async getCourtDocuments(): Promise<any[]> {
+    try {
+      const { data, error } = await supabase
+        .from("documents")
+        .select("*")
+        .eq("is_deleted", false)
+        .order("created_at", { ascending: false });
 
-    if (error) throw error;
-    return data || [];
+      if (error) throw error;
+      return data || [];
+    } catch (error) {
+      console.error("Error fetching court documents:", error);
+      return [];
+    }
   }
 
   /**
-   * Get all court documents for an integration
+   * Get upcoming hearings (events)
    */
-  static async getCourtDocuments(courtIntegrationId: string): Promise<CourtDocument[]> {
-    const { data, error } = await supabase
-      .from("court_documents")
-      .select("*")
-      .eq("court_integration_id", courtIntegrationId)
-      .order("created_at", { ascending: false });
+  static async getUpcomingHearings(): Promise<any[]> {
+    try {
+      const now = new Date().toISOString();
+      const { data, error } = await supabase
+        .from("events")
+        .select("*")
+        .eq("is_deleted", false)
+        .gte("event_date", now)
+        .order("event_date", { ascending: true });
 
-    if (error) throw error;
-    return data || [];
-  }
-
-  /**
-   * Get upcoming hearings
-   */
-  static async getUpcomingHearings(processId: string): Promise<CourtHearing[]> {
-    const { data: integrations } = await this.getCourtIntegrations(processId);
-    if (!integrations?.length) return [];
-
-    const integrationIds = integrations.map((i) => i.id);
-    const { data, error } = await supabase
-      .from("court_hearings")
-      .select("*")
-      .in("court_integration_id", integrationIds)
-      .gte("hearing_date", new Date().toISOString())
-      .order("hearing_date", { ascending: true });
-
-    if (error) throw error;
-    return data || [];
+      if (error) throw error;
+      return data || [];
+    } catch (error) {
+      console.error("Error fetching upcoming hearings:", error);
+      return [];
+    }
   }
 }

@@ -152,29 +152,29 @@ export class AIInsightsService {
 
       if (contractError) throw contractError;
 
-      const { data: parcelas, error: parcelasError } = await supabase
-        .from("parcelas")
+      const { data: installments, error: installmentsError } = await supabase
+        .from("installments")
         .select("*")
         .eq("is_deleted", false);
 
-      if (parcelasError) throw parcelasError;
+      if (installmentsError) throw installmentsError;
 
-      // Calculate revenue forecast based on scheduled parcelas within period
+      // Calculate revenue forecast based on scheduled installments within period
       let revenuePredicted = 0;
       let atRiskCount = 0;
       let atRiskValue = 0;
       let totalOverdueDays = 0;
 
-      (parcelas || []).forEach((parcela: any) => {
-        const dueDate = new Date(parcela.due_date);
+      (installments || []).forEach((installment: any) => {
+        const dueDate = new Date(installment.due_date);
 
         if (dueDate <= forecastDate && dueDate > now) {
-          revenuePredicted += parcela.amount || 0;
+          revenuePredicted += installment.amount || 0;
         }
 
-        if (dueDate < now && parcela.status !== "paid") {
+        if (dueDate < now && installment.status !== "paid") {
           atRiskCount++;
-          atRiskValue += parcela.amount || 0;
+          atRiskValue += installment.amount || 0;
           totalOverdueDays += Math.floor((now.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
         }
       });
