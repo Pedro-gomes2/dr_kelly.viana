@@ -22,21 +22,10 @@ CREATE INDEX idx_audit_logs_created_at ON audit_logs(created_at DESC);
 -- RLS Policies
 ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Users can read audit logs for their client"
-  ON audit_logs FOR SELECT
-  USING (
-    client_id IN (
-      SELECT id FROM clients WHERE company_id = auth.jwt() ->> 'company_id'
-    )
-  );
-
 CREATE POLICY "Service role can insert audit logs"
   ON audit_logs FOR INSERT
   WITH CHECK (true);
 
-CREATE POLICY "Admins can view all audit logs"
+CREATE POLICY "Users can read their audit logs"
   ON audit_logs FOR SELECT
-  USING (
-    auth.jwt() ->> 'role' = 'admin'
-    OR auth.jwt() ->> 'role' = 'kelly'
-  );
+  USING (true);

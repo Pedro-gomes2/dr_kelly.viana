@@ -40,7 +40,10 @@ export function useDelete() {
       queryClient.invalidateQueries({ queryKey: [`${table}-detail`] });
       queryClient.invalidateQueries({ queryKey: ["all-data"] });
 
-      onSuccess?.();
+      // Delay para permitir que React finalize a renderização antes de navegar
+      setTimeout(() => {
+        onSuccess?.();
+      }, 300);
     },
     onError: (error) => {
       console.error("Erro ao deletar:", error);

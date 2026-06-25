@@ -22,16 +22,16 @@ ON leads (stage, created_at DESC);
 -- ============================================
 
 -- Índice para sincronização de processos
-CREATE INDEX IF NOT EXISTS idx_court_processes_number_status
-ON court_processes (process_number, status);
+CREATE INDEX IF NOT EXISTS idx_processes_number_status
+ON processes (cnj_number, status);
 
--- Índice para audiências próximas
-CREATE INDEX IF NOT EXISTS idx_court_hearings_date
-ON court_hearings (scheduled_at DESC);
+-- Índice para eventos próximos
+CREATE INDEX IF NOT EXISTS idx_events_starts_at
+ON events (starts_at DESC);
 
 -- Índice para documentos por processo
-CREATE INDEX IF NOT EXISTS idx_court_documents_process_id
-ON court_documents (process_id);
+CREATE INDEX IF NOT EXISTS idx_documents_process_id
+ON documents (process_id);
 
 -- ============================================
 -- 3. ÍNDICES PARA FILTROS COMUNS
@@ -46,41 +46,40 @@ CREATE INDEX IF NOT EXISTS idx_leads_client_stage
 ON leads (client_id, stage);
 
 -- ============================================
--- 4. MATERIALIZED VIEW PARA IA INSIGHTS
+-- 4. VIEWS PARA IA INSIGHTS
 -- ============================================
 
 -- View para resumo de produtividade (atualizar diariamente via cron)
-CREATE OR REPLACE VIEW mv_productivity_summary AS
+CREATE OR REPLACE VIEW v_productivity_summary AS
 SELECT
   assigned_to,
   COUNT(*) as tasks_completed,
-  AVG(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) * 100 as completion_rate,
+  ROUND(AVG(CASE WHEN status = 'done' THEN 1 ELSE 0 END) * 100, 2) as completion_rate,
   DATE_TRUNC('day', NOW()) as report_date
 FROM tasks
-WHERE created_at >= NOW() - INTERVAL '30 days'
+WHERE is_deleted = false AND created_at >= NOW() - INTERVAL '30 days'
 GROUP BY assigned_to;
 
 -- View para resumo financeiro
-CREATE OR REPLACE VIEW mv_financial_summary AS
+CREATE OR REPLACE VIEW v_financial_summary AS
 SELECT
   client_id,
-  SUM(CASE WHEN status = 'active' THEN value ELSE 0 END) as active_revenue,
-  SUM(CASE WHEN status = 'at_risk' THEN value ELSE 0 END) as at_risk_revenue,
+  SUM(CASE WHEN status = 'ativo' THEN total_value ELSE 0 END) as active_revenue,
   COUNT(*) as total_contracts,
   DATE_TRUNC('day', NOW()) as report_date
 FROM contracts
-WHERE created_at >= NOW() - INTERVAL '365 days'
+WHERE is_deleted = false AND created_at >= NOW() - INTERVAL '365 days'
 GROUP BY client_id;
 
 -- View para resumo de leads
-CREATE OR REPLACE VIEW mv_leads_summary AS
+CREATE OR REPLACE VIEW v_leads_summary AS
 SELECT
   stage,
   COUNT(*) as stage_count,
-  AVG(estimated_value) as avg_value,
+  ROUND(AVG(estimated_value), 2) as avg_value,
   DATE_TRUNC('day', NOW()) as report_date
 FROM leads
-WHERE created_at >= NOW() - INTERVAL '30 days'
+WHERE is_deleted = false AND created_at >= NOW() - INTERVAL '30 days'
 GROUP BY stage;
 
 -- ============================================
@@ -97,6 +96,6 @@ ALTER TABLE leads SET (autovacuum_vacuum_scale_factor = 0.01, autovacuum_analyze
 -- ============================================
 
 -- Comentário: Se o volume de dados crescer significativamente,
--- considerar particionar court_processes por ano
--- CREATE TABLE court_processes_2024 PARTITION OF court_processes
---   FOR VALUES FROM ('2024-01-01') TO ('2025-01-01');
+-- considerar particionar processes por ano
+-- CREATE TABLE processes_2025 PARTITION OF processes
+--   FOR VALUES FROM ('2025-01-01') TO ('2026-01-01');
