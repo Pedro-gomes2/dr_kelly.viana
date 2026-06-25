@@ -14,7 +14,7 @@ import {
 import { useDelete } from "@/hooks/use-delete";
 
 interface DeleteButtonProps {
-  table: "processes" | "tasks" | "clients" | "contracts" | "documents" | "events";
+  table: "processes" | "tasks" | "clients" | "contracts" | "documents" | "events" | "leads";
   id: string;
   name?: string;
   variant?: "default" | "destructive" | "outline" | "secondary" | "ghost";
@@ -46,6 +46,7 @@ export function DeleteButton({
     contracts: "contrato",
     documents: "documento",
     events: "evento",
+    leads: "lead",
   };
 
   const handleDelete = () => {

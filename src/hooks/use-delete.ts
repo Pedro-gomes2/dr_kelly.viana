@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 interface DeleteOptions {
-  table: "processes" | "tasks" | "clients" | "contracts" | "documents" | "events";
+  table: "processes" | "tasks" | "clients" | "contracts" | "documents" | "events" | "leads";
   id: string;
   name?: string;
   onSuccess?: () => void;
@@ -29,6 +29,7 @@ export function useDelete() {
         contracts: "Contrato",
         documents: "Documento",
         events: "Evento",
+        leads: "Lead",
       };
 
       toast.success(

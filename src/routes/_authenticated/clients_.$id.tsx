@@ -325,15 +325,25 @@ function LeadsTab({ clientId }: { clientId: string }) {
                 R$ {Number(l.estimated_value).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
               </div>
             )}
-            <EditDialogButton
-              title="Editar Lead"
-              tableName="leads"
-              record={l}
-              fields={leadEditFields}
-              label="Editar"
-              size="sm"
-              variant="ghost"
-            />
+            <div className="flex items-center gap-1">
+              <DeleteButton
+                table="leads"
+                id={l.id}
+                name={l.case_type}
+                size="sm"
+                variant="ghost"
+                showIcon={true}
+              />
+              <EditDialogButton
+                title="Editar Lead"
+                tableName="leads"
+                record={l}
+                fields={leadEditFields}
+                label="Editar"
+                size="sm"
+                variant="ghost"
+              />
+            </div>
           </div>
         ))}
       </div>
